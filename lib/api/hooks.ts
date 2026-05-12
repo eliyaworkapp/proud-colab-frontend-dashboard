@@ -1,0 +1,144 @@
+"use client";
+
+import { useAuth } from "@clerk/nextjs";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useApiFetch } from "./client";
+import { queryKeys } from "./keys";
+import type {
+  CandidateProfile,
+  CandidateProfilePatch,
+  DashboardResponse,
+  LmsLinksResponse,
+  MeResponse,
+  Organization,
+  OrganizationCreatePayload,
+  OrganizationPatchPayload,
+} from "./types";
+
+function useReady() {
+  const { isLoaded, isSignedIn } = useAuth();
+  return isLoaded && isSignedIn;
+}
+
+export function useMe() {
+  const apiFetch = useApiFetch();
+  const enabled = useReady();
+  return useQuery({
+    ...queryKeys.users.me,
+    queryFn: () => apiFetch<MeResponse>("/users/me/"),
+    enabled,
+  });
+}
+
+export function useMyProfile() {
+  const apiFetch = useApiFetch();
+  const enabled = useReady();
+  return useQuery({
+    ...queryKeys.profiles.me,
+    queryFn: () => apiFetch<CandidateProfile>("/profiles/me/"),
+    enabled,
+  });
+}
+
+export function usePatchMyProfile() {
+  const apiFetch = useApiFetch();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CandidateProfilePatch) =>
+      apiFetch<CandidateProfile>("/profiles/me/", {
+        method: "PATCH",
+        body: payload,
+      }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.profiles.me.queryKey, data);
+    },
+  });
+}
+
+export function useOrganizations() {
+  const apiFetch = useApiFetch();
+  const enabled = useReady();
+  return useQuery({
+    ...queryKeys.organizations.list,
+    queryFn: () => apiFetch<Organization[]>("/organizations/"),
+    enabled,
+  });
+}
+
+export function useOrganization(id: string | null | undefined) {
+  const apiFetch = useApiFetch();
+  const enabled = useReady() && Boolean(id);
+  return useQuery({
+    ...queryKeys.organizations.detail(id ?? ""),
+    queryFn: () => apiFetch<Organization>(`/organizations/${id}/`),
+    enabled,
+  });
+}
+
+export function useCreateOrganization() {
+  const apiFetch = useApiFetch();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: OrganizationCreatePayload) =>
+      apiFetch<Organization>("/organizations/", {
+        method: "POST",
+        body: payload,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.organizations._def,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.dashboard._def,
+      });
+    },
+  });
+}
+
+export function usePatchOrganization(id: string | null | undefined) {
+  const apiFetch = useApiFetch();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: OrganizationPatchPayload) => {
+      if (!id) throw new Error("Organization id is required to patch.");
+      return apiFetch<Organization>(`/organizations/${id}/`, {
+        method: "PATCH",
+        body: payload,
+      });
+    },
+    onSuccess: (data) => {
+      if (data?.id) {
+        queryClient.setQueryData(
+          queryKeys.organizations.detail(data.id).queryKey,
+          data,
+        );
+      }
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.organizations._def,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.dashboard._def,
+      });
+    },
+  });
+}
+
+export function useDashboard() {
+  const apiFetch = useApiFetch();
+  const enabled = useReady();
+  return useQuery({
+    ...queryKeys.dashboard.summary,
+    queryFn: () => apiFetch<DashboardResponse>("/dashboard/"),
+    enabled,
+  });
+}
+
+export function useLmsLinks() {
+  const apiFetch = useApiFetch();
+  const enabled = useReady();
+  return useQuery({
+    ...queryKeys.lms.links,
+    queryFn: () => apiFetch<LmsLinksResponse>("/lms-links/"),
+    enabled,
+  });
+}
