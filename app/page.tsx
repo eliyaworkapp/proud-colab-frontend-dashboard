@@ -1,8 +1,16 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
 
+import { useSignIn } from "@clerk/nextjs";
+import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+
+import { ComingSoonPopover } from "@/components/coming-soon-popover";
 import { ProudColabLogo } from "@/components/proud-colab-logo";
-import { Eye, Lock, Mail } from "lucide-react";
+import { getClerkErrorMessage } from "@/lib/clerk-errors";
 
 function GoogleMark() {
   return (
@@ -31,6 +39,45 @@ function MicrosoftMark() {
 }
 
 export default function HomePage() {
+  const router = useRouter();
+  const { signIn, fetchStatus } = useSignIn();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const submitting = fetchStatus === "fetching";
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!signIn) return;
+    setFormError(null);
+
+    const { error: createError } = await signIn.create({ identifier: email });
+    if (createError) {
+      setFormError(getClerkErrorMessage(createError) ?? "Could not start sign-in.");
+      return;
+    }
+
+    const { error: passwordError } = await signIn.password({
+      password,
+      identifier: email,
+    });
+    if (passwordError) {
+      setFormError(getClerkErrorMessage(passwordError) ?? "Invalid email or password.");
+      return;
+    }
+
+    const { error: finalizeError } = await signIn.finalize({
+      navigate: ({ session }) => {
+        router.push(session ? "/dashboard" : "/");
+      },
+    });
+    if (finalizeError) {
+      setFormError(getClerkErrorMessage(finalizeError) ?? "Could not complete sign-in.");
+    }
+  };
+
   return (
     <main className="min-h-screen bg-[#FFCC66] px-4 py-10 text-[#213C50] sm:px-6">
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-5xl flex-col">
@@ -43,21 +90,31 @@ export default function HomePage() {
             </h1>
 
             <div className="mt-8 space-y-3">
-              <Link
-                href="/setup-profile"
-                className="flex h-12 w-full items-center justify-center gap-3 rounded-full bg-[#F2F5F8] px-4 text-sm font-medium text-[#3C4B5A] transition-colors hover:bg-[#E9EEF3]"
-              >
-                <GoogleMark />
-                <span>Sign in with Google</span>
-              </Link>
+              <ComingSoonPopover
+                trigger={
+                  <button
+                    type="button"
+                    aria-disabled="true"
+                    className="flex h-12 w-full cursor-not-allowed items-center justify-center gap-3 rounded-full bg-[#F2F5F8] px-4 text-sm font-medium text-[#3C4B5A] opacity-60 transition-colors hover:bg-[#E9EEF3]"
+                  >
+                    <GoogleMark />
+                    <span>Sign in with Google</span>
+                  </button>
+                }
+              />
 
-              <Link
-                href="/setup-profile"
-                className="flex h-12 w-full items-center justify-center gap-3 rounded-full bg-[#F2F5F8] px-4 text-sm font-medium text-[#3C4B5A] transition-colors hover:bg-[#E9EEF3]"
-              >
-                <MicrosoftMark />
-                <span>Sign in with Microsoft</span>
-              </Link>
+              <ComingSoonPopover
+                trigger={
+                  <button
+                    type="button"
+                    aria-disabled="true"
+                    className="flex h-12 w-full cursor-not-allowed items-center justify-center gap-3 rounded-full bg-[#F2F5F8] px-4 text-sm font-medium text-[#3C4B5A] opacity-60 transition-colors hover:bg-[#E9EEF3]"
+                  >
+                    <MicrosoftMark />
+                    <span>Sign in with Microsoft</span>
+                  </button>
+                }
+              />
             </div>
 
             <div className="my-7 flex items-center gap-4">
@@ -68,7 +125,7 @@ export default function HomePage() {
               <div className="h-px flex-1 bg-[#E7EBEF]" />
             </div>
 
-            <form className="space-y-5">
+            <form className="space-y-5" onSubmit={handleSubmit}>
               <div className="space-y-2">
                 <label
                   htmlFor="email"
@@ -81,6 +138,10 @@ export default function HomePage() {
                   <input
                     id="email"
                     type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
                     placeholder="name@company.com"
                     className="w-full bg-transparent text-sm text-[#213C50] outline-none placeholder:text-[#A4AFBB]"
                   />
@@ -106,20 +167,42 @@ export default function HomePage() {
                   <Lock className="size-4 text-[#9AA7B5]" />
                   <input
                     id="password"
-                    type="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
                     placeholder="........"
                     className="w-full bg-transparent text-sm tracking-[0.35em] text-[#213C50] outline-none placeholder:text-[#A4AFBB]"
                   />
-                  <Eye className="size-4 text-[#9AA7B5]" />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((value) => !value)}
+                    className="text-[#9AA7B5] transition-colors hover:text-[#56606B]"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="size-4" />
+                    ) : (
+                      <Eye className="size-4" />
+                    )}
+                  </button>
                 </div>
               </div>
 
-              <Link
-                href="/setup-profile"
-                className="mt-1 inline-flex h-12 w-full items-center justify-center rounded-full bg-[#213C50] text-sm font-semibold text-white transition-colors hover:bg-[#1A3244]"
+              {formError ? (
+                <p className="rounded-2xl bg-[#FFE9E5] px-4 py-3 text-sm font-medium text-[#B23A2B]">
+                  {formError}
+                </p>
+              ) : null}
+
+              <button
+                type="submit"
+                disabled={!signIn || submitting}
+                className="mt-1 inline-flex h-12 w-full items-center justify-center rounded-full bg-[#213C50] text-sm font-semibold text-white transition-colors hover:bg-[#1A3244] disabled:cursor-not-allowed disabled:bg-[#3C5A75]"
               >
-                Sign In to Account
-              </Link>
+                {submitting ? "Signing in…" : "Sign In to Account"}
+              </button>
             </form>
 
             <p className="mt-7 text-center text-sm text-[#8A95A1]">
