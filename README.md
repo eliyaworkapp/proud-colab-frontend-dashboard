@@ -52,3 +52,7 @@ They are not required for the current scaffold to run.
 ## Deployment
 Any standard Next.js hosting target will work once runtime environment variables
 and backend integration details are defined.
+
+## Docs
+Long-form documentation lives in [`docs/`](docs/):
+- [`docs/clerk-integration.md`](docs/clerk-integration.md) — Clerk headless auth wiring, env vars, backend prerequisites, and the per-screen integration map.
