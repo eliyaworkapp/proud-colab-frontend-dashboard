@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { ClerkProvider } from "@clerk/nextjs";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -30,7 +31,21 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <Providers>{children}</Providers>
+        <ClerkProvider
+          appearance={{
+            variables: {
+              colorPrimary: "#213C50",
+              colorBackground: "#FFFFFF",
+              colorText: "#213C50",
+              colorInputBackground: "#F2F5F8",
+              colorInputText: "#213C50",
+              fontFamily: "var(--font-geist-sans)",
+              borderRadius: "9999px",
+            },
+          }}
+        >
+          <Providers>{children}</Providers>
+        </ClerkProvider>
       </body>
     </html>
   );
