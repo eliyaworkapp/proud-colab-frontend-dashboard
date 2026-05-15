@@ -32,6 +32,11 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <ClerkProvider
+          taskUrls={{
+            "choose-organization": "/setup-organization",
+            "reset-password": "/reset-password",
+            "setup-mfa": "/dashboard",
+          }}
           appearance={{
             variables: {
               colorPrimary: "#213C50",
