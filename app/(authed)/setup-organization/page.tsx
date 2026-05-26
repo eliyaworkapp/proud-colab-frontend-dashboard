@@ -22,6 +22,7 @@ import {
   type CompanyAnswers,
 } from "@/lib/onboarding/constants";
 import type { Organization } from "@/lib/api/types";
+import { resolveOrgValidationStatus } from "@/lib/workspace/routes";
 
 const POLL_ATTEMPTS = 8;
 const POLL_INTERVAL_MS = 1500;
@@ -208,29 +209,31 @@ export default function SetupOrganizationPage() {
       ? user.primaryEmailAddress.emailAddress
       : "";
 
+  const isWrongAccountType = !meLoading && me?.account_type === "candidate";
+  const isAlreadyComplete =
+    !dashboardLoading &&
+    dashboard?.has_organization === true &&
+    Boolean(dashboard.onboarding_complete);
+  const isRedirecting = isWrongAccountType || isAlreadyComplete;
+
+  const validationStatus = resolveOrgValidationStatus(dashboard);
+
   useEffect(() => {
-    if (!meLoading && me?.account_type === "candidate") {
+    if (isWrongAccountType) {
       router.replace("/setup-profile");
     }
-    if (
-      !dashboardLoading &&
-      dashboard?.has_organization &&
-      dashboard.onboarding_complete &&
-      dashboard.validation_status === "pending"
-    ) {
+    if (isAlreadyComplete && validationStatus === "pending") {
       router.replace("/validate-organization");
     }
-    if (
-      !dashboardLoading &&
-      dashboard?.has_organization &&
-      dashboard.onboarding_complete &&
-      dashboard.validation_status !== "pending"
-    ) {
+    if (isAlreadyComplete && validationStatus === "rejected") {
+      router.replace("/validation-rejected");
+    }
+    if (isAlreadyComplete && validationStatus === "validated") {
       router.replace("/dashboard");
     }
-  }, [me, meLoading, dashboard, dashboardLoading, router]);
+  }, [isWrongAccountType, isAlreadyComplete, validationStatus, router]);
 
-  if (meLoading || dashboardLoading || organizationsLoading) {
+  if (meLoading || dashboardLoading || organizationsLoading || isRedirecting) {
     return (
       <OnboardingShell
         title="Company onboarding"

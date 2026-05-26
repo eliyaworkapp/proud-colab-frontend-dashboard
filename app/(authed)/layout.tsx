@@ -3,33 +3,32 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
 
-import { ProudColabLogo } from "@/components/proud-colab-logo";
+import { SessionLoadingPage } from "@/components/session/session-loading-page";
 import { useDashboard, useMe, useMyProfile } from "@/lib/api/hooks";
 import type { AccountType } from "@/lib/api/types";
-
-const ROUTES = {
-  chooseAccountType: "/choose-account-type",
-  setupProfile: "/setup-profile",
-  setupOrganization: "/setup-organization",
-  validateOrganization: "/validate-organization",
-  dashboard: "/dashboard",
-} as const;
-
-type Route = (typeof ROUTES)[keyof typeof ROUTES];
+import {
+  ROUTES,
+  type AppRoute,
+  isOnboardingRoute,
+  resolveHomeRoute,
+  resolveOrgValidationStatus,
+} from "@/lib/workspace/routes";
 
 interface RedirectResolution {
-  destination: Route;
-  allowed: ReadonlyArray<Route>;
+  destination: AppRoute;
+  allowed: ReadonlyArray<AppRoute>;
 }
 
 function resolveRedirect(args: {
+  pathname: string;
   accountType: AccountType | undefined;
   candidateOnboardingComplete: boolean;
   hasOrganization: boolean;
   orgOnboardingComplete: boolean;
-  validationStatus?: string;
+  validationStatus?: ReturnType<typeof resolveOrgValidationStatus>;
 }): RedirectResolution | null {
   const {
+    pathname,
     accountType,
     candidateOnboardingComplete,
     hasOrganization,
@@ -51,6 +50,19 @@ function resolveRedirect(args: {
         allowed: [ROUTES.setupProfile],
       };
     }
+
+    const home = resolveHomeRoute({
+      accountType,
+      candidateOnboardingComplete,
+    });
+
+    if (home && isOnboardingRoute(pathname)) {
+      return {
+        destination: home,
+        allowed: [home, ROUTES.dashboard, ROUTES.coursesOverview],
+      };
+    }
+
     return null;
   }
 
@@ -62,15 +74,59 @@ function resolveRedirect(args: {
       };
     }
 
-    if (hasOrganization && validationStatus === "pending") {
+    const home =
+      resolveHomeRoute({
+        accountType,
+        candidateOnboardingComplete,
+        validationStatus,
+      }) ?? ROUTES.validateOrganization;
+
+    if (isOnboardingRoute(pathname)) {
       return {
-        destination: ROUTES.validateOrganization,
-        allowed: [ROUTES.validateOrganization, ROUTES.dashboard],
+        destination: home,
+        allowed: [home],
       };
     }
+
+    if (pathname === ROUTES.dashboard && home !== ROUTES.dashboard) {
+      return {
+        destination: home,
+        allowed: [home],
+      };
+    }
+
+    return null;
   }
 
   return null;
+}
+
+function useSessionBootstrapReady() {
+  const meQuery = useMe();
+  const profileQuery = useMyProfile();
+  const dashboardQuery = useDashboard();
+
+  const accountType = meQuery.data?.account_type;
+
+  const meReady = meQuery.isSuccess;
+  const profileReady =
+    accountType === "candidate" ? profileQuery.isSuccess : true;
+  const dashboardReady =
+    accountType === "organization" ? dashboardQuery.isSuccess : true;
+
+  const ready = meReady && profileReady && dashboardReady;
+
+  const hasError =
+    meQuery.isError ||
+    (accountType === "candidate" && profileQuery.isError) ||
+    (accountType === "organization" && dashboardQuery.isError);
+
+  return {
+    ready: ready || hasError,
+    meQuery,
+    profileQuery,
+    dashboardQuery,
+  };
 }
 
 export default function AuthedLayout({
@@ -81,22 +137,25 @@ export default function AuthedLayout({
   const router = useRouter();
   const pathname = usePathname();
 
-  const meQuery = useMe();
-  const profileQuery = useMyProfile();
-  const dashboardQuery = useDashboard();
-
-  const meSettled = !meQuery.isLoading;
-  const profileSettled = !profileQuery.isLoading;
-  const dashboardSettled = !dashboardQuery.isLoading;
-  const ready = meSettled && profileSettled && dashboardSettled;
+  const { ready, meQuery, profileQuery, dashboardQuery } =
+    useSessionBootstrapReady();
 
   const resolution = useMemo<RedirectResolution | null>(() => {
     if (!ready) return null;
+
+    if (
+      meQuery.isError ||
+      (meQuery.data?.account_type === "candidate" && profileQuery.isError) ||
+      (meQuery.data?.account_type === "organization" && dashboardQuery.isError)
+    ) {
+      return null;
+    }
 
     const accountType = meQuery.data?.account_type;
     const dashboard = dashboardQuery.data;
 
     return resolveRedirect({
+      pathname,
       accountType,
       candidateOnboardingComplete: Boolean(
         profileQuery.data?.onboarding_completed_at,
@@ -106,17 +165,14 @@ export default function AuthedLayout({
         dashboard?.has_organization === true
           ? Boolean(dashboard.onboarding_complete)
           : false,
-      validationStatus:
-        dashboard?.has_organization === true
-          ? dashboard.validation_status
-          : undefined,
+      validationStatus: resolveOrgValidationStatus(dashboard),
     });
-  }, [ready, meQuery.data, profileQuery.data, dashboardQuery.data]);
+  }, [ready, pathname, meQuery, profileQuery, dashboardQuery]);
 
   const shouldRedirect =
     resolution !== null &&
     pathname !== resolution.destination &&
-    !resolution.allowed.includes(pathname as Route);
+    !resolution.allowed.includes(pathname as AppRoute);
 
   useEffect(() => {
     if (!resolution || !shouldRedirect) return;
@@ -124,24 +180,16 @@ export default function AuthedLayout({
   }, [resolution, shouldRedirect, router]);
 
   if (!ready || shouldRedirect) {
-    return <OnboardingLoadingShell />;
+    return (
+      <SessionLoadingPage
+        message={
+          shouldRedirect
+            ? "Taking you to the right place…"
+            : "Just a moment while we line things up…"
+        }
+      />
+    );
   }
 
   return <>{children}</>;
-}
-
-function OnboardingLoadingShell() {
-  return (
-    <main className="min-h-screen bg-[#FFCC66] px-4 py-10 text-[#213C50] sm:px-6">
-      <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-md flex-col items-center justify-center text-center">
-        <ProudColabLogo className="mb-7" />
-        <section className="w-full rounded-[26px] bg-white px-6 py-8 shadow-[0_18px_60px_rgba(33,60,80,0.12)] sm:px-7 sm:py-9">
-          <div className="mx-auto size-3 animate-pulse rounded-full bg-[#213C50]" />
-          <p className="mt-5 text-sm text-[#7A8591]">
-            Just a moment while we line things up…
-          </p>
-        </section>
-      </div>
-    </main>
-  );
 }

@@ -116,16 +116,21 @@ export default function SetupProfilePage() {
   const { data: profile, isLoading: profileLoading } = useMyProfile();
   const { user } = useUser();
 
+  const isWrongAccountType = !meLoading && me?.account_type === "organization";
+  const isAlreadyComplete =
+    !profileLoading && Boolean(profile?.onboarding_completed_at);
+  const isRedirecting = isWrongAccountType || isAlreadyComplete;
+
   useEffect(() => {
-    if (!meLoading && me?.account_type === "organization") {
+    if (isWrongAccountType) {
       router.replace("/setup-organization");
     }
-    if (!profileLoading && profile?.onboarding_completed_at) {
+    if (isAlreadyComplete) {
       router.replace("/dashboard");
     }
-  }, [me, meLoading, profile, profileLoading, router]);
+  }, [isWrongAccountType, isAlreadyComplete, router]);
 
-  if (meLoading || profileLoading) {
+  if (meLoading || profileLoading || isRedirecting) {
     return (
       <OnboardingShell
         title="Candidate onboarding"

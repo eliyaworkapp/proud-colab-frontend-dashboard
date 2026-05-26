@@ -62,6 +62,11 @@
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.4);
+  --color-proud-yellow: #ffcc66;
+  --color-proud-yellow-active: #f2b840;
+  --color-proud-navy: #213c50;
+  --color-proud-navy-hover: #1a3244;
+  --color-proud-muted: #6d6252;
 }
 
 :root {
@@ -84,13 +89,13 @@
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
   --radius: 0.75rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
+  --sidebar: #ffffff;
+  --sidebar-foreground: var(--color-proud-navy);
+  --sidebar-primary: var(--color-proud-navy);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--color-proud-yellow);
+  --sidebar-accent-foreground: var(--color-proud-navy);
+  --sidebar-border: color-mix(in srgb, var(--color-proud-navy) 10%, transparent);
 }
 
 .dark {
