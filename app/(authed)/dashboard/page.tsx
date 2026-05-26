@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { useClerk } from "@clerk/nextjs";
-import { ArrowRight, Clock, GraduationCap, ShieldAlert } from "lucide-react";
+import { ArrowRight, Clock, GraduationCap, ShieldAlert, Sparkles } from "lucide-react";
 
 import { ProudColabLogo } from "@/components/proud-colab-logo";
 import {
@@ -70,9 +70,6 @@ export default function DashboardPage() {
     dashboard?.has_organization === true && dashboard.lms_access_enabled;
   const lmsLinks = useLmsLinks();
 
-  // The backend stamps a `@placeholder.local` email on users whose Clerk
-  // JWT didn't include an email claim (see `ClerkAuthentication`), so it
-  // isn't safe to render directly. Prefer the candidate profile name.
   const welcomeName = (() => {
     const name = [profile?.first_name, profile?.last_name]
       .map((part) => part?.trim())
@@ -84,6 +81,10 @@ export default function DashboardPage() {
     }
     return null;
   })();
+
+  const isCandidate =
+    me?.account_type === "candidate" ||
+    dashboard?.account_type === "candidate";
 
   return (
     <main className="min-h-screen bg-[#FFCC66] px-4 py-10 text-[#213C50] sm:px-6">
@@ -114,12 +115,22 @@ export default function DashboardPage() {
               Retry
             </button>
           </DashboardCard>
-        ) : !dashboard ? null : !dashboard.has_organization ? (
+        ) : !dashboard ? null : isCandidate ? (
           <DashboardCard
-            title="Create your organization"
+            title={`Welcome${welcomeName ? `, ${welcomeName}` : ""}`}
+            description="Your candidate profile is ready. We'll use your onboarding answers to surface inclusive opportunities and support."
+            icon={<Sparkles className="size-6" />}
+          >
+            <p className="text-sm text-[#7A8591]">
+              Organization features aren&apos;t available on candidate accounts.
+            </p>
+          </DashboardCard>
+        ) : !dashboard.has_organization ? (
+          <DashboardCard
+            title="Finish setting up your organization"
             description={
               dashboard.message ??
-              "You need an organization before you can access the rest of the dashboard."
+              "Complete company onboarding and create your organization to continue."
             }
             icon={<ArrowRight className="size-6" />}
           >
@@ -127,7 +138,7 @@ export default function DashboardPage() {
               href="/setup-organization"
               className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#213C50] px-6 text-sm font-semibold text-white hover:bg-[#1A3244]"
             >
-              Set up organization
+              Continue onboarding
               <ArrowRight className="size-4" />
             </Link>
           </DashboardCard>

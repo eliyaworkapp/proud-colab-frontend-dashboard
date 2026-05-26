@@ -9,6 +9,7 @@ import type {
   CandidateProfilePatch,
   DashboardResponse,
   LmsLinksResponse,
+  MePatchPayload,
   MeResponse,
   Organization,
   OrganizationCreatePayload,
@@ -27,6 +28,21 @@ export function useMe() {
     ...queryKeys.users.me,
     queryFn: () => apiFetch<MeResponse>("/users/me/"),
     enabled,
+  });
+}
+
+export function usePatchMe() {
+  const apiFetch = useApiFetch();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: MePatchPayload) =>
+      apiFetch<MeResponse>("/users/me/", {
+        method: "PATCH",
+        body: payload,
+      }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.users.me.queryKey, data);
+    },
   });
 }
 
@@ -51,6 +67,24 @@ export function usePatchMyProfile() {
       }),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.profiles.me.queryKey, data);
+    },
+  });
+}
+
+export function useCompleteCandidateOnboarding() {
+  const apiFetch = useApiFetch();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CandidateProfilePatch) =>
+      apiFetch<CandidateProfile>("/profiles/me/complete-onboarding/", {
+        method: "POST",
+        body: payload,
+      }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.profiles.me.queryKey, data);
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.dashboard._def,
+      });
     },
   });
 }

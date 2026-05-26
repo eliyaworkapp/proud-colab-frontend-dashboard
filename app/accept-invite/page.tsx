@@ -97,7 +97,7 @@ function AcceptInviteInner() {
     }
     const { error: finalizeError } = await signUp.finalize({
       navigate: ({ session }) => {
-        router.push(session ? "/setup-profile" : "/");
+        router.push(session ? "/choose-account-type" : "/");
       },
     });
     if (finalizeError) {

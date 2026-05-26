@@ -24,7 +24,7 @@ export default function CallbackPage() {
 
       <AuthenticateWithRedirectCallback
         signInForceRedirectUrl="/dashboard"
-        signUpForceRedirectUrl="/setup-profile"
+        signUpForceRedirectUrl="/choose-account-type"
       />
     </main>
   );

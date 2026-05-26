@@ -272,7 +272,7 @@ function ResetPasswordInner() {
                     value={newPassword}
                     onChange={(event) => setNewPassword(event.target.value)}
                     placeholder="At least 8 characters"
-                    className="w-full bg-transparent text-sm tracking-[0.35em] text-[#213C50] outline-none placeholder:text-[#A4AFBB]"
+                    className="w-full bg-transparent text-sm text-[#213C50] outline-none placeholder:text-[#A4AFBB]"
                   />
                   <button
                     type="button"

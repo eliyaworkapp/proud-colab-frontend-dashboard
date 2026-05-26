@@ -3,16 +3,13 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo } from "react";
 
-import { useUser } from "@clerk/nextjs";
-
 import { ProudColabLogo } from "@/components/proud-colab-logo";
-import { useDashboard, useMyProfile } from "@/lib/api/hooks";
-import { getOrgSetupSkipped } from "@/lib/onboarding-prefs";
-import type { CandidateProfile } from "@/lib/api/types";
+import { useDashboard, useMe, useMyProfile } from "@/lib/api/hooks";
+import type { AccountType } from "@/lib/api/types";
 
 const ROUTES = {
+  chooseAccountType: "/choose-account-type",
   setupProfile: "/setup-profile",
-  profileComplete: "/profile-complete",
   setupOrganization: "/setup-organization",
   validateOrganization: "/validate-organization",
   dashboard: "/dashboard",
@@ -20,43 +17,57 @@ const ROUTES = {
 
 type Route = (typeof ROUTES)[keyof typeof ROUTES];
 
-function isProfileIncomplete(profile: CandidateProfile | undefined): boolean {
-  if (!profile) return true;
-  return (
-    !profile.first_name?.trim() ||
-    !profile.last_name?.trim() ||
-    !profile.experience_level?.trim()
-  );
-}
-
 interface RedirectResolution {
   destination: Route;
   allowed: ReadonlyArray<Route>;
 }
 
 function resolveRedirect(args: {
-  profileIncomplete: boolean;
+  accountType: AccountType | undefined;
+  candidateOnboardingComplete: boolean;
   hasOrganization: boolean;
-  orgSkipSaved: boolean;
+  orgOnboardingComplete: boolean;
+  validationStatus?: string;
 }): RedirectResolution | null {
-  const { profileIncomplete, hasOrganization, orgSkipSaved } = args;
+  const {
+    accountType,
+    candidateOnboardingComplete,
+    hasOrganization,
+    orgOnboardingComplete,
+    validationStatus,
+  } = args;
 
-  if (profileIncomplete) {
+  if (!accountType) {
     return {
-      destination: ROUTES.setupProfile,
-      allowed: [ROUTES.setupProfile],
+      destination: ROUTES.chooseAccountType,
+      allowed: [ROUTES.chooseAccountType],
     };
   }
 
-  if (!hasOrganization && !orgSkipSaved) {
-    return {
-      destination: ROUTES.setupOrganization,
-      allowed: [
-        ROUTES.setupOrganization,
-        ROUTES.profileComplete,
-        ROUTES.dashboard,
-      ],
-    };
+  if (accountType === "candidate") {
+    if (!candidateOnboardingComplete) {
+      return {
+        destination: ROUTES.setupProfile,
+        allowed: [ROUTES.setupProfile],
+      };
+    }
+    return null;
+  }
+
+  if (accountType === "organization") {
+    if (!hasOrganization || !orgOnboardingComplete) {
+      return {
+        destination: ROUTES.setupOrganization,
+        allowed: [ROUTES.setupOrganization],
+      };
+    }
+
+    if (hasOrganization && validationStatus === "pending") {
+      return {
+        destination: ROUTES.validateOrganization,
+        allowed: [ROUTES.validateOrganization, ROUTES.dashboard],
+      };
+    }
   }
 
   return null;
@@ -69,25 +80,38 @@ export default function AuthedLayout({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, isLoaded: userLoaded } = useUser();
 
+  const meQuery = useMe();
   const profileQuery = useMyProfile();
   const dashboardQuery = useDashboard();
 
-  // Treat "settled" as either loaded successfully or failed — TanStack flips
-  // `isLoading` to false in both cases. We just need to know we have an answer.
+  const meSettled = !meQuery.isLoading;
   const profileSettled = !profileQuery.isLoading;
   const dashboardSettled = !dashboardQuery.isLoading;
-  const ready = userLoaded && profileSettled && dashboardSettled;
+  const ready = meSettled && profileSettled && dashboardSettled;
 
   const resolution = useMemo<RedirectResolution | null>(() => {
-    if (!ready || !user) return null;
+    if (!ready) return null;
+
+    const accountType = meQuery.data?.account_type;
+    const dashboard = dashboardQuery.data;
+
     return resolveRedirect({
-      profileIncomplete: isProfileIncomplete(profileQuery.data),
-      hasOrganization: dashboardQuery.data?.has_organization === true,
-      orgSkipSaved: getOrgSetupSkipped(user.id),
+      accountType,
+      candidateOnboardingComplete: Boolean(
+        profileQuery.data?.onboarding_completed_at,
+      ),
+      hasOrganization: dashboard?.has_organization === true,
+      orgOnboardingComplete:
+        dashboard?.has_organization === true
+          ? Boolean(dashboard.onboarding_complete)
+          : false,
+      validationStatus:
+        dashboard?.has_organization === true
+          ? dashboard.validation_status
+          : undefined,
     });
-  }, [ready, user, profileQuery.data, dashboardQuery.data]);
+  }, [ready, meQuery.data, profileQuery.data, dashboardQuery.data]);
 
   const shouldRedirect =
     resolution !== null &&

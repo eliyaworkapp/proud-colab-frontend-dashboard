@@ -130,7 +130,7 @@ export default function EmailConfirmationPage() {
 
     const { error: finalizeError } = await signUp.finalize({
       navigate: ({ session }) => {
-        router.push(session ? "/setup-profile" : "/create-account");
+        router.push(session ? "/choose-account-type" : "/create-account");
       },
     });
     if (finalizeError) {
