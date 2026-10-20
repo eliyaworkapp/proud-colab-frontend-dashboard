@@ -1,6 +1,8 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
+import { acceptInviteReturnPath } from "@/lib/auth/invite-return";
+
 const isPublicRoute = createRouteMatcher([
   "/",
   "/create-account",
@@ -28,7 +30,12 @@ export default clerkMiddleware(async (auth, request) => {
   if (isBounceablePublicRoute(request)) {
     const { userId } = await auth();
     if (userId) {
-      return NextResponse.redirect(new URL("/dashboard", request.url));
+      const inviteReturn = acceptInviteReturnPath(
+        request.nextUrl.searchParams.get("next"),
+      );
+      return NextResponse.redirect(
+        new URL(inviteReturn ?? "/dashboard", request.url),
+      );
     }
   } else if (!isPublicRoute(request)) {
     await auth.protect();

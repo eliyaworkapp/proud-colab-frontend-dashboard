@@ -7,12 +7,14 @@ import { queryKeys } from "./keys";
 import type {
   CandidateProfile,
   CandidateProfilePatch,
+  CreateOrganizationInvitePayload,
   DashboardResponse,
   LmsLinksResponse,
   MePatchPayload,
   MeResponse,
   Organization,
   OrganizationCreatePayload,
+  OrganizationInvite,
   OrganizationPatchPayload,
 } from "./types";
 
@@ -154,6 +156,69 @@ export function usePatchOrganization(id: string | null | undefined) {
         queryKey: queryKeys.dashboard._def,
       });
     },
+  });
+}
+
+export function useOrganizationInvites(id: string | null | undefined) {
+  const apiFetch = useApiFetch();
+  const enabled = useReady() && Boolean(id);
+  return useQuery({
+    ...queryKeys.organizations.invites(id ?? ""),
+    queryFn: () =>
+      apiFetch<OrganizationInvite[]>(`/organizations/${id}/invites/`),
+    enabled,
+  });
+}
+
+export function useCreateOrganizationInvite(id: string | null | undefined) {
+  const apiFetch = useApiFetch();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CreateOrganizationInvitePayload) => {
+      if (!id) throw new Error("Organization id is required to invite.");
+      return apiFetch<OrganizationInvite>(`/organizations/${id}/invites/`, {
+        method: "POST",
+        body: payload,
+      });
+    },
+    onSuccess: () => {
+      if (!id) return;
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.organizations.invites(id).queryKey,
+      });
+    },
+  });
+}
+
+export function useSyncOrganizationMembership() {
+  const apiFetch = useApiFetch();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ synced: boolean }>("/organizations/invites/sync/", {
+        method: "POST",
+      }),
+  });
+}
+
+export function useAcceptOrganizationInvite() {
+  const apiFetch = useApiFetch();
+  return useMutation({
+    mutationFn: (clerkInvitationId: string) =>
+      apiFetch<OrganizationInvite>("/organizations/invites/accept/", {
+        method: "POST",
+        body: { clerk_invitation_id: clerkInvitationId },
+      }),
+  });
+}
+
+export function useDeclineOrganizationInvite() {
+  const apiFetch = useApiFetch();
+  return useMutation({
+    mutationFn: (clerkInvitationId: string) =>
+      apiFetch<OrganizationInvite>("/organizations/invites/decline/", {
+        method: "POST",
+        body: { clerk_invitation_id: clerkInvitationId },
+      }),
   });
 }
 

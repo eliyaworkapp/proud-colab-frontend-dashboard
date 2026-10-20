@@ -50,7 +50,7 @@ are deliberately out of scope for this dashboard PR.
 | `/email-confirmation`       | `signUp.verifications.verifyEmailCode({ code })` + `signUp.finalize({ navigate })`.                                                 |
 | `/forgot-password`          | `signIn.create({ identifier })` + `signIn.resetPasswordEmailCode.sendCode()`.                                                       |
 | `/reset-password`           | `signIn.resetPasswordEmailCode.verifyCode({ code })` + `submitPassword({ password })` + `signIn.finalize`.                          |
-| `/accept-invite`            | `useSignUp().signUp.ticket({ ticket })` (signed-out invitee) or `useSignIn().signIn.ticket({ ticket })` (signed-in invitee).        |
+| `/accept-invite`            | Signed-out visitors go to `/` (`__clerk_status=sign_in`) or `/create-account` (`sign_up`), then return here. Accept calls `userInvitations.accept()`. Decline calls `POST /organizations/invites/decline/`. |
 | `/callback`                 | `<AuthenticateWithRedirectCallback />` to finish OAuth round-trips from `/` and `/create-account`.                                  |
 | `/setup-organization`       | `useOrganizationList().createOrganization({ name })`, then poll `GET /api/v1/organizations/` for the mirrored row.                  |
 | `/dashboard`                | `useDashboard()` derives the empty/pending/validated state, `useClerk().signOut()` powers the sign-out button.                      |
@@ -75,8 +75,10 @@ protection**:
 - Set widget type to **Invisible** (older instances only — Clerk has
   deprecated this for new apps) → no DOM placeholder needed, no UI ever.
 
-`app/accept-invite/page.tsx` uses `signUp.ticket({ ticket })`, which is
-exempt from the captcha challenge, so no placeholder is needed there.
+`app/accept-invite/page.tsx` does not create the account itself. New
+invitees use `/create-account`, which owns the CAPTCHA placeholder.
+After email verification they answer the company questions without
+creating an organization, then return to `/accept-invite`.
 
 ## Onboarding guard
 
@@ -91,6 +93,13 @@ header set by `proxy.ts`, fetches `/profiles/me/` + `/dashboard/`, and
 3. Organization pending validation → `/validate-organization` (allowing
    `/dashboard`, which shows the pending state).
 4. Otherwise the user reaches `/dashboard`.
+
+A first-time invitee answers the company questions on
+`/setup-organization` and is not asked to create an organization. That
+page then sends them to `/accept-invite`. Accepting sets `account_type`
+to `organization` only after their membership is visible, then sends
+them to `/dashboard`. They skip choosing an account type. The guard
+above then sends them to the inviting organization's home.
 
 ## Known follow-ups (out of scope)
 

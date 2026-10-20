@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useOrganizationList, useUser } from "@clerk/nextjs";
@@ -13,8 +13,17 @@ import {
   useDashboard,
   useMe,
   useOrganizations,
+  usePatchMe,
 } from "@/lib/api/hooks";
 import { getApiErrorMessage } from "@/lib/api/fetcher";
+import {
+  ACCEPT_INVITE_PATH,
+  acceptInviteReturnPath,
+  hasPendingInvite,
+  isInviteQuestionnaireComplete,
+  markInviteQuestionnaireComplete,
+  markPendingInvite,
+} from "@/lib/auth/invite-return";
 import { getClerkErrorMessage } from "@/lib/clerk-errors";
 import {
   COMPANY_QUESTIONS,
@@ -61,14 +70,22 @@ function buildInitialAnswers(
 function OrganizationOnboardingForm({
   existingOrg,
   contactEmail,
+  invitee,
+  accountType,
 }: {
   existingOrg?: Organization;
   contactEmail: string;
+  invitee: boolean;
+  accountType: string;
 }) {
   const router = useRouter();
   const apiFetch = useApiFetch();
   const { createOrganization, isLoaded } = useOrganizationList();
   const createOrganizationMutation = useCreateOrganization();
+  const patchMe = usePatchMe();
+  const questions = invitee
+    ? COMPANY_QUESTIONS.filter((question) => question.kind !== "organization-details")
+    : COMPANY_QUESTIONS;
   const [answers, setAnswers] = useState<CompanyAnswers>(() =>
     buildInitialAnswers(existingOrg, contactEmail),
   );
@@ -93,6 +110,26 @@ function OrganizationOnboardingForm({
       referral_source: String(payload.referral_source ?? ""),
       proud_support_interest: String(payload.proud_support_interest ?? ""),
     };
+
+    if (invitee) {
+      markInviteQuestionnaireComplete();
+      try {
+        if (!accountType) {
+          await patchMe.mutateAsync({ account_type: "organization" });
+        }
+      } catch (error) {
+        setFormError(
+          getApiErrorMessage(
+            error,
+            "We couldn't save your account. Please try again.",
+          ),
+        );
+        setSubmitting(false);
+        return;
+      }
+      router.push(ACCEPT_INVITE_PATH);
+      return;
+    }
 
     if (existingOrg) {
       try {
@@ -185,7 +222,7 @@ function OrganizationOnboardingForm({
 
   return (
     <OnboardingQuestionFlow
-      questions={COMPANY_QUESTIONS}
+      questions={questions}
       answers={answers}
       onChange={(next) => setAnswers(next as CompanyAnswers)}
       onComplete={handleComplete}
@@ -197,6 +234,9 @@ function OrganizationOnboardingForm({
 
 export default function SetupOrganizationPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const inviteReturn = acceptInviteReturnPath(searchParams.get("next"));
+  const [invitee, setInvitee] = useState<boolean | null>(null);
   const { data: me, isLoading: meLoading } = useMe();
   const { data: dashboard, isLoading: dashboardLoading } = useDashboard();
   const { data: organizations, isLoading: organizationsLoading } =
@@ -208,6 +248,16 @@ export default function SetupOrganizationPage() {
     !user.primaryEmailAddress.emailAddress.endsWith("@placeholder.local")
       ? user.primaryEmailAddress.emailAddress
       : "";
+
+  useEffect(() => {
+    if (inviteReturn) markPendingInvite();
+    const pending = Boolean(inviteReturn) || hasPendingInvite();
+    if (pending && isInviteQuestionnaireComplete()) {
+      router.replace(ACCEPT_INVITE_PATH);
+      return;
+    }
+    setInvitee(pending);
+  }, [inviteReturn, router]);
 
   const isWrongAccountType = !meLoading && me?.account_type === "candidate";
   const isAlreadyComplete =
@@ -233,11 +283,21 @@ export default function SetupOrganizationPage() {
     }
   }, [isWrongAccountType, isAlreadyComplete, validationStatus, router]);
 
-  if (meLoading || dashboardLoading || organizationsLoading || isRedirecting) {
+  if (
+    invitee === null ||
+    meLoading ||
+    dashboardLoading ||
+    organizationsLoading ||
+    isRedirecting
+  ) {
     return (
       <OnboardingShell
         title="Company onboarding"
-        subtitle="To personalise your experience, we'd love to understand your company better."
+        subtitle={
+          invitee
+            ? "A few questions, then you can accept your invitation."
+            : "To personalise your experience, we'd love to understand your company better."
+        }
         loading
       />
     );
@@ -248,12 +308,18 @@ export default function SetupOrganizationPage() {
   return (
     <OnboardingShell
       title="Company onboarding"
-      subtitle="To personalise your experience, we'd love to understand your company better."
+      subtitle={
+        invitee
+          ? "A few questions, then you can accept your invitation."
+          : "To personalise your experience, we'd love to understand your company better."
+      }
     >
       <OrganizationOnboardingForm
-        key={existingOrg?.id ?? "new"}
+        key={existingOrg?.id ?? (invitee ? "invitee" : "new")}
         existingOrg={existingOrg}
         contactEmail={contactEmail}
+        invitee={invitee}
+        accountType={me?.account_type ?? ""}
       />
     </OnboardingShell>
   );

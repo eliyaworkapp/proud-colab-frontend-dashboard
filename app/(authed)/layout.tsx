@@ -1,11 +1,16 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { SessionLoadingPage } from "@/components/session/session-loading-page";
 import { useDashboard, useMe, useMyProfile } from "@/lib/api/hooks";
 import type { AccountType } from "@/lib/api/types";
+import {
+  ACCEPT_INVITE_PATH,
+  hasPendingInvite,
+  isInviteQuestionnaireComplete,
+} from "@/lib/auth/invite-return";
 import {
   ROUTES,
   type AppRoute,
@@ -14,9 +19,11 @@ import {
   resolveOrgValidationStatus,
 } from "@/lib/workspace/routes";
 
+type InviteStep = "unknown" | "none" | "questionnaire" | "ready";
+
 interface RedirectResolution {
-  destination: AppRoute;
-  allowed: ReadonlyArray<AppRoute>;
+  destination: AppRoute | typeof ACCEPT_INVITE_PATH;
+  allowed: ReadonlyArray<string>;
 }
 
 function resolveRedirect(args: {
@@ -26,6 +33,7 @@ function resolveRedirect(args: {
   hasOrganization: boolean;
   orgOnboardingComplete: boolean;
   validationStatus?: ReturnType<typeof resolveOrgValidationStatus>;
+  inviteStep: InviteStep;
 }): RedirectResolution | null {
   const {
     pathname,
@@ -34,9 +42,22 @@ function resolveRedirect(args: {
     hasOrganization,
     orgOnboardingComplete,
     validationStatus,
+    inviteStep,
   } = args;
 
   if (!accountType) {
+    if (inviteStep === "questionnaire") {
+      return {
+        destination: ROUTES.setupOrganization,
+        allowed: [ROUTES.setupOrganization],
+      };
+    }
+    if (inviteStep === "ready") {
+      return {
+        destination: ACCEPT_INVITE_PATH,
+        allowed: [ACCEPT_INVITE_PATH],
+      };
+    }
     return {
       destination: ROUTES.chooseAccountType,
       allowed: [ROUTES.chooseAccountType],
@@ -67,6 +88,13 @@ function resolveRedirect(args: {
   }
 
   if (accountType === "organization") {
+    if (!hasOrganization && inviteStep === "ready") {
+      return {
+        destination: ACCEPT_INVITE_PATH,
+        allowed: [ACCEPT_INVITE_PATH],
+      };
+    }
+
     if (!hasOrganization || !orgOnboardingComplete) {
       return {
         destination: ROUTES.setupOrganization,
@@ -136,6 +164,17 @@ export default function AuthedLayout({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const [inviteStep, setInviteStep] = useState<InviteStep>("unknown");
+
+  useEffect(() => {
+    if (!hasPendingInvite()) {
+      setInviteStep("none");
+      return;
+    }
+    setInviteStep(
+      isInviteQuestionnaireComplete() ? "ready" : "questionnaire",
+    );
+  }, [pathname]);
 
   const { ready, meQuery, profileQuery, dashboardQuery } =
     useSessionBootstrapReady();
@@ -154,6 +193,8 @@ export default function AuthedLayout({
     const accountType = meQuery.data?.account_type;
     const dashboard = dashboardQuery.data;
 
+    if (inviteStep === "unknown") return null;
+
     return resolveRedirect({
       pathname,
       accountType,
@@ -166,8 +207,9 @@ export default function AuthedLayout({
           ? Boolean(dashboard.onboarding_complete)
           : false,
       validationStatus: resolveOrgValidationStatus(dashboard),
+      inviteStep,
     });
-  }, [ready, pathname, meQuery, profileQuery, dashboardQuery]);
+  }, [ready, pathname, meQuery, profileQuery, dashboardQuery, inviteStep]);
 
   const shouldRedirect =
     resolution !== null &&
@@ -179,7 +221,7 @@ export default function AuthedLayout({
     router.replace(resolution.destination);
   }, [resolution, shouldRedirect, router]);
 
-  if (!ready || shouldRedirect) {
+  if (!ready || inviteStep === "unknown" || shouldRedirect) {
     return (
       <SessionLoadingPage
         message={

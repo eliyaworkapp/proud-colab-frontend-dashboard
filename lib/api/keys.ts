@@ -12,6 +12,7 @@ export const organizations = createQueryKeys("organizations", {
   list: null,
   detail: (id: string) => [id],
   members: (id: string) => ["members", id],
+  invites: (id: string) => ["invites", id],
 });
 
 export const dashboard = createQueryKeys("dashboard", {

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { useSignUp } from "@clerk/nextjs";
@@ -10,6 +10,7 @@ import { Eye, EyeOff, Lock, Mail, ShieldCheck } from "lucide-react";
 
 import { ComingSoonPopover } from "@/components/coming-soon-popover";
 import { ProudColabLogo } from "@/components/proud-colab-logo";
+import { acceptInviteReturnPath } from "@/lib/auth/invite-return";
 import { getClerkErrorMessage } from "@/lib/clerk-errors";
 
 function GoogleMark() {
@@ -40,6 +41,8 @@ function MicrosoftMark() {
 
 export default function CreateAccountPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const inviteReturnPath = acceptInviteReturnPath(searchParams.get("next"));
   const { signUp, fetchStatus } = useSignUp();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -71,7 +74,11 @@ export default function CreateAccountPage() {
       return;
     }
 
-    router.push("/email-confirmation");
+    router.push(
+      inviteReturnPath
+        ? `/email-confirmation?next=${encodeURIComponent(inviteReturnPath)}`
+        : "/email-confirmation",
+    );
   };
 
   return (
@@ -206,7 +213,14 @@ export default function CreateAccountPage() {
 
           <p className="mt-7 text-center text-sm text-[#8A95A1]">
             Already have an account?{" "}
-            <Link href="/" className="font-semibold text-[#213C50]">
+            <Link
+              href={
+                inviteReturnPath
+                  ? `/?next=${encodeURIComponent(inviteReturnPath)}`
+                  : "/"
+              }
+              className="font-semibold text-[#213C50]"
+            >
               Sign in
             </Link>
           </p>

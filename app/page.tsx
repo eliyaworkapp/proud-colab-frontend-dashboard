@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   useEffect,
   useMemo,
@@ -19,6 +19,7 @@ import { Eye, EyeOff, Lock, Mail, ShieldCheck } from "lucide-react";
 
 import { ComingSoonPopover } from "@/components/coming-soon-popover";
 import { ProudColabLogo } from "@/components/proud-colab-logo";
+import { acceptInviteReturnPath } from "@/lib/auth/invite-return";
 import { getClerkErrorMessage } from "@/lib/clerk-errors";
 
 const OTP_LENGTH = 6;
@@ -68,6 +69,8 @@ function pickMfaMethod(
 
 export default function HomePage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const inviteReturnPath = acceptInviteReturnPath(searchParams.get("next"));
   const { signIn, fetchStatus } = useSignIn();
 
   const [step, setStep] = useState<Step>("credentials");
@@ -179,6 +182,10 @@ export default function HomePage() {
     if (!signIn) return;
     const { error: finalizeError } = await signIn.finalize({
       navigate: ({ session }) => {
+        if (session && inviteReturnPath) {
+          router.push(inviteReturnPath);
+          return;
+        }
         router.push(session ? "/dashboard" : "/");
       },
     });
@@ -463,7 +470,14 @@ export default function HomePage() {
 
               <p className="mt-7 text-center text-sm text-[#8A95A1]">
                 Don&apos;t have an account?{" "}
-                <Link href="/create-account" className="font-semibold text-[#4E63D2]">
+                <Link
+                  href={
+                    inviteReturnPath
+                      ? `/create-account?next=${encodeURIComponent(inviteReturnPath)}`
+                      : "/create-account"
+                  }
+                  className="font-semibold text-[#4E63D2]"
+                >
                   Sign Up
                 </Link>
               </p>

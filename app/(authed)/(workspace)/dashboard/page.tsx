@@ -2,6 +2,7 @@
 
 import { GraduationCap } from "lucide-react";
 
+import { OrganizationInvites } from "@/components/workspace/organization-invites";
 import { useDashboard } from "@/lib/api/hooks";
 import { useWelcomeName } from "@/lib/workspace/use-welcome-name";
 
@@ -29,6 +30,9 @@ export default function DashboardPage() {
           </p>
         )}
       </div>
+      {dashboard?.has_organization && dashboard.role === "admin" ? (
+        <OrganizationInvites organizationId={dashboard.organization_id} />
+      ) : null}
     </div>
   );
 }
