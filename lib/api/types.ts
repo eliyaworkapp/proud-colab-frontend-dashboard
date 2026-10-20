@@ -128,6 +128,33 @@ export type OrganizationPatchPayload = Partial<
   >
 >;
 
+export type OrganizationRole = "admin" | "member";
+
+export type OrganizationInviteStatus =
+  | "pending"
+  | "accepted"
+  | "expired"
+  | "revoked"
+  | "declined";
+
+export interface OrganizationInvite {
+  id: string;
+  organization: string;
+  clerk_invitation_id: string;
+  email: string;
+  role: OrganizationRole;
+  status: OrganizationInviteStatus;
+  expires_at: string | null;
+  accepted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateOrganizationInvitePayload {
+  email: string;
+  role: OrganizationRole;
+}
+
 export type DashboardResponse =
   | {
       account_type?: AccountType;
@@ -145,7 +172,7 @@ export type DashboardResponse =
       validation_status: OrganizationValidationStatus;
       limited_access: boolean;
       lms_access_enabled: boolean;
-      role: "admin" | "member";
+      role: OrganizationRole;
     };
 
 export interface LmsLink {

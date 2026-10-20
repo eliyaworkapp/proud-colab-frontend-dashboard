@@ -74,7 +74,7 @@ _Avoid_: Help desk, support link
 **Expert:** Sign-in resolves to `/courses/overview` (via smart home routing). `/dashboard` redirects there too.
 
 **Dev:** What does a validated org admin see?
-**Expert:** Workspace shell with empty nav and a welcome on `/dashboard`. No LMS links in-app.
+**Expert:** Workspace shell with empty nav and a welcome on `/dashboard`, plus an invite card listing the org's invitations and a form to send an admin or member invite. An existing account signs in, then accepts or declines. A first-time invitee creates an account, answers the company questions, and is not asked to create an organization; they then accept or decline. Accepting joins that organization. Declining leaves them out of it. Non-admin members see only the welcome. No LMS links in-app.
 
 **Dev:** What about a pending org?
 **Expert:** Same workspace shell, but only `/validate-organization` is reachable until approval.

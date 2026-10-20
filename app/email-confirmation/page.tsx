@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   useEffect,
   useMemo,
@@ -16,12 +16,18 @@ import { useSignUp } from "@clerk/nextjs";
 import { MailCheck } from "lucide-react";
 
 import { ProudColabLogo } from "@/components/proud-colab-logo";
+import {
+  acceptInviteReturnPath,
+  markPendingInvite,
+} from "@/lib/auth/invite-return";
 import { getClerkErrorMessage } from "@/lib/clerk-errors";
 
 const OTP_LENGTH = 6;
 
 export default function EmailConfirmationPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const inviteReturnPath = acceptInviteReturnPath(searchParams.get("next"));
   const { signUp, fetchStatus } = useSignUp();
 
   const [digits, setDigits] = useState<string[]>(() =>
@@ -130,7 +136,22 @@ export default function EmailConfirmationPage() {
 
     const { error: finalizeError } = await signUp.finalize({
       navigate: ({ session }) => {
-        router.push(session ? "/choose-account-type" : "/create-account");
+        if (session) {
+          if (inviteReturnPath) {
+            markPendingInvite();
+            router.push(
+              `/setup-organization?next=${encodeURIComponent(inviteReturnPath)}`,
+            );
+            return;
+          }
+          router.push("/choose-account-type");
+          return;
+        }
+        router.push(
+          inviteReturnPath
+            ? `/create-account?next=${encodeURIComponent(inviteReturnPath)}`
+            : "/create-account",
+        );
       },
     });
     if (finalizeError) {
